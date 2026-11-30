@@ -11,6 +11,12 @@ import {
     totalReachForNames,
 } from "../randomFill";
 import {nextStatusOnLongPress, nextStatusOnTap} from "../factionSelection";
+import {
+    applyFillToSeats,
+    applyStatusToSeats,
+    normalizeSeats,
+    playerNumberFor,
+} from "../pickOrder";
 import {ChooseFactionButton} from "./ChooseFactionButton";
 
 const VALID_STATUSES = new Set([IS_PICKED, IS_BANNED, IS_AVAILABLE, IS_NOT_AVAILABLE]);
@@ -29,7 +35,23 @@ function factionsFromSession() {
     return factions;
 }
 
-function persistFactionStatuses(factions) {
+function seatsFromSession(factions) {
+    const { seatByFaction } = loadSession();
+    const pickedNames = Object.keys(factions).filter(
+        (name) => factions[name].status === IS_PICKED
+    );
+    return normalizeSeats(seatByFaction, pickedNames);
+}
+
+/** Restore fill-generated names that are still picked (drop stale / unknown). */
+function fillGeneratedFromSession(factions) {
+    const { fillGeneratedNames } = loadSession();
+    return fillGeneratedNames.filter(
+        (name) => factions[name] && factions[name].status === IS_PICKED
+    );
+}
+
+function persistFactionState(factions, seats, fillGeneratedNames) {
     const factionStatuses = {};
     for (const key of Object.keys(factions)) {
         const status = factions[key].status;
@@ -37,7 +59,16 @@ function persistFactionStatuses(factions) {
             factionStatuses[key] = status;
         }
     }
-    saveSession({ factionStatuses });
+    const pickedNames = Object.keys(factionStatuses).filter(
+        (name) => factionStatuses[name] === IS_PICKED
+    );
+    const pickedSet = new Set(pickedNames);
+    saveSession({
+        factionStatuses,
+        seatByFaction: normalizeSeats(seats, pickedNames),
+        // Only persist fill names that are still picked.
+        fillGeneratedNames: fillGeneratedNames.filter((name) => pickedSet.has(name)),
+    });
 }
 
 function fillStateFromFactions(factions, playerCount, requiredReach, fillGeneratedNames) {
@@ -65,13 +96,18 @@ export const ChooseFactionButtons = ({
     onFillStateChange,
 }) => {
     const [factions, setFactions] = React.useState(() => factionsFromSession());
+    const [seats, setSeats] = React.useState(() => seatsFromSession(factions));
     // Picks created by the last Fill; re-roll clears only these and keeps manual picks.
-    const [fillGeneratedNames, setFillGeneratedNames] = React.useState([]);
+    const [fillGeneratedNames, setFillGeneratedNames] = React.useState(() =>
+        fillGeneratedFromSession(factions)
+    );
 
     const factionsRef = React.useRef(factions);
     const fillGeneratedNamesRef = React.useRef(fillGeneratedNames);
+    const seatsRef = React.useRef(seats);
     factionsRef.current = factions;
     fillGeneratedNamesRef.current = fillGeneratedNames;
+    seatsRef.current = seats;
 
     React.useEffect(() => {
         setFactions((prev) =>
@@ -89,6 +125,7 @@ export const ChooseFactionButtons = ({
     const applyFactionStatus = (factionName, nextStatus) => {
         if (nextStatus == null) return;
 
+        const prevStatus = factions[factionName].status;
         let newFactions = {
             ...factions,
             [factionName]: { ...factions[factionName], status: nextStatus },
@@ -96,11 +133,18 @@ export const ChooseFactionButtons = ({
 
         // Manual edits: drop this name from the last fill set (it is now user-controlled).
         const nextFillGenerated = fillGeneratedNames.filter((name) => name !== factionName);
+        const nextSeats = applyStatusToSeats(
+            seats,
+            factionName,
+            nextStatus,
+            prevStatus
+        );
 
         newFactions = recomputeAvailability(newFactions, { playerCount, requiredReach });
         setFactions(newFactions);
         setFillGeneratedNames(nextFillGenerated);
-        persistFactionStatuses(newFactions);
+        setSeats(nextSeats);
+        persistFactionState(newFactions, nextSeats, nextFillGenerated);
     };
 
     const onFactionTap = (factionName) => {
@@ -150,10 +194,17 @@ export const ChooseFactionButtons = ({
             }
         }
 
+        const nextSeats = applyFillToSeats(
+            seatsRef.current,
+            currentFillGenerated,
+            result.fillNames
+        );
+
         newFactions = recomputeAvailability(newFactions, { playerCount, requiredReach });
         setFactions(newFactions);
         setFillGeneratedNames(result.fillNames);
-        persistFactionStatuses(newFactions);
+        setSeats(nextSeats);
+        persistFactionState(newFactions, nextSeats, result.fillNames);
     }, [playerCount, requiredReach, onFillStateChange]);
 
     const runReset = React.useCallback(() => {
@@ -163,7 +214,8 @@ export const ChooseFactionButtons = ({
         });
         setFactions(cleared);
         setFillGeneratedNames([]);
-        persistFactionStatuses(cleared);
+        setSeats({});
+        persistFactionState(cleared, {}, []);
     }, [playerCount, requiredReach]);
 
     React.useImperativeHandle(actionsRef, () => ({
@@ -193,6 +245,7 @@ export const ChooseFactionButtons = ({
                 // Human picks (not from the last fill) stay locked across re-rolls.
                 const isLockedPick =
                     faction.status === IS_PICKED && !fillGeneratedSet.has(faction.name);
+                const playerNumber = playerNumberFor(seats, faction.name);
 
                 return (
                     <Box key={index} sx={{ display: "flex", justifyContent: "center", alignItems: "center", gridColumn }}>
@@ -201,6 +254,7 @@ export const ChooseFactionButtons = ({
                             onFactionLongPress={onFactionLongPress}
                             faction={faction}
                             isLockedPick={isLockedPick}
+                            playerNumber={playerNumber}
                         />
                     </Box>
                 );
