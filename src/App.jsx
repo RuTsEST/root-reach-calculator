@@ -16,7 +16,7 @@ import { ThemeProvider } from "@mui/material/styles";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import CasinoIcon from "@mui/icons-material/Casino";
 import FeedbackOutlinedIcon from "@mui/icons-material/FeedbackOutlined";
-import HelpOutlineIcon from "@mui/icons-material/HelpOutline";
+import HelpOutlineIcon from "@mui/icons-material/HelpOutlineOutlined";
 import { PlayerCountButtons } from "./components/PlayerCountButtons";
 import { ChooseFactionButtons } from "./components/ChooseFactionButtons";
 import { ThemeToggleButton } from "./components/ThemeToggleButton";
@@ -183,11 +183,14 @@ function App() {
                 data-theme={mode}
                 sx={{
                     height: '100dvh',
+                    maxHeight: '100dvh',
                     display: 'flex',
                     flexDirection: 'column',
+                    width: '100%',
                     maxWidth: 'sm',
                     margin: '0 auto',
-                    minWidth: '320px',
+                    minWidth: 0,
+                    overflow: 'hidden',
                     bgcolor: 'background.default',
                     color: 'text.primary',
                 }}

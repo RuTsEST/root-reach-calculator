@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import App from './App';
 import { STORAGE_KEY } from './sessionStorage';
+import { STORAGE_KEY as EXPANSION_STORAGE_KEY } from './expansionPreferences';
 import { THEME_STORAGE_KEY } from './theme';
 import { FEEDBACK_URL, REACH_LAW_URL, IS_BANNED, IS_PICKED } from './constants';
 
@@ -27,6 +28,7 @@ function mockMatchMedia(matchesDark) {
 
 beforeEach(() => {
   window.sessionStorage.clear();
+  window.localStorage.removeItem(EXPANSION_STORAGE_KEY);
   mockMatchMedia(false);
 });
 
@@ -240,11 +242,13 @@ test('faction cells show always-on short catalog labels', () => {
   const labels = Array.from(container.querySelectorAll('.faction-label')).map(
     (el) => el.textContent
   );
-  expect(labels).toEqual(expect.arrayContaining([
-    'Marquise', 'Eyrie', 'Alliance', 'Vagabond', 'Riverfolk', 'Cult',
-    'Corvid', 'Duchy', 'Vagabond 2', 'Hundreds', 'Keepers', 'Lilypad',
-    'Twilight', 'Knaves',
-  ]));
+  expect(labels).toEqual([
+    'Marquise', 'Eyrie', 'Alliance', 'Vagabond',
+    'Riverfolk', 'Cult', 'Vagabond 2',
+    'Corvid', 'Duchy',
+    'Hundreds', 'Keepers',
+    'Lilypad', 'Twilight', 'Knaves',
+  ]);
   expect(labels).toHaveLength(14);
   // Visible labels are decorative; a11y name stays on the fab
   expect(container.querySelector('.faction-label')).toHaveAttribute('aria-hidden', 'true');
@@ -476,8 +480,9 @@ function isFactionFabCy(cy) {
   ) {
     return false;
   }
-  // Cell wrapper / other chrome — only count the Fab data-cy={faction.name}.
+  // Cell wrapper / expansion chrome — only count the Fab data-cy={faction.name}.
   if (cy.startsWith('faction-cell-')) return false;
+  if (cy.startsWith('expansion-') || cy.startsWith('exclude-')) return false;
   return true;
 }
 
@@ -742,4 +747,68 @@ test('random fill persists fillGeneratedNames for refresh', () => {
   for (const name of stored.fillGeneratedNames) {
     expect(stored.factionStatuses[name]).toBe(IS_PICKED);
   }
+});
+
+test('expansion sections render with Exclude controls (Base has none)', () => {
+  const { container } = render(<App />);
+  expect(container.querySelector('[data-cy="expansion-base"]')).toBeInTheDocument();
+  expect(container.querySelector('[data-cy="exclude-base"]')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /exclude marauder expansion/i })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /exclude homeland expansion/i })).toBeInTheDocument();
+});
+
+test('exclude expansion bans all of its factions and persists preference', () => {
+  const { container } = render(<App />);
+  fireEvent.click(screen.getByRole('button', { name: /exclude marauder expansion/i }));
+
+  expect(container.querySelector('[data-cy="hundreds"] [data-testid="NotInterestedOutlinedIcon"]'))
+    .toBeInTheDocument();
+  expect(container.querySelector('[data-cy="keepers"] [data-testid="NotInterestedOutlinedIcon"]'))
+    .toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /include marauder expansion/i })).toBeInTheDocument();
+
+  const prefs = JSON.parse(window.localStorage.getItem(EXPANSION_STORAGE_KEY));
+  expect(prefs).toEqual(['marauder']);
+
+  const session = JSON.parse(window.sessionStorage.getItem(STORAGE_KEY));
+  expect(session.factionStatuses.hundreds).toBe(IS_BANNED);
+  expect(session.factionStatuses.keepers).toBe(IS_BANNED);
+});
+
+test('include expansion clears those bans', () => {
+  const { container } = render(<App />);
+  fireEvent.click(screen.getByRole('button', { name: /exclude underworld expansion/i }));
+  fireEvent.click(screen.getByRole('button', { name: /include underworld expansion/i }));
+
+  expect(container.querySelector('[data-cy="duchy"] [data-testid="NotInterestedOutlinedIcon"]'))
+    .not.toBeInTheDocument();
+  expect(container.querySelector('[data-cy="corvid"] [data-testid="NotInterestedOutlinedIcon"]'))
+    .not.toBeInTheDocument();
+  expect(JSON.parse(window.localStorage.getItem(EXPANSION_STORAGE_KEY) || '[]')).toEqual([]);
+});
+
+test('reset clears picks but re-applies excluded expansion bans', () => {
+  const { container } = render(<App />);
+  fireEvent.click(container.querySelector('[data-cy="marquise"]'));
+  fireEvent.click(screen.getByRole('button', { name: /exclude homeland expansion/i }));
+  fireEvent.click(screen.getByRole('button', { name: /reset/i }));
+
+  expect(container.querySelector('[data-cy="reach-indicator"]')).toHaveTextContent('Reach: 0 / 21+');
+  expect(container.querySelector('[data-cy="marquise"] [data-cy="pick-locked"]')).not.toBeInTheDocument();
+  expect(container.querySelector('[data-cy="lilypad"] [data-testid="NotInterestedOutlinedIcon"]'))
+    .toBeInTheDocument();
+  expect(container.querySelector('[data-cy="knaves"] [data-testid="NotInterestedOutlinedIcon"]'))
+    .toBeInTheDocument();
+  expect(JSON.parse(window.localStorage.getItem(EXPANSION_STORAGE_KEY))).toEqual(['homeland']);
+});
+
+test('unbanning a faction clears its expansion from excluded preferences', () => {
+  const { container } = render(<App />);
+  fireEvent.click(screen.getByRole('button', { name: /exclude marauder expansion/i }));
+  fireEvent.click(container.querySelector('[data-cy="hundreds"]'));
+
+  expect(container.querySelector('[data-cy="hundreds"] [data-testid="NotInterestedOutlinedIcon"]'))
+    .not.toBeInTheDocument();
+  expect(JSON.parse(window.localStorage.getItem(EXPANSION_STORAGE_KEY) || '[]')).toEqual([]);
+  expect(screen.getByRole('button', { name: /exclude marauder expansion/i })).toBeInTheDocument();
 });

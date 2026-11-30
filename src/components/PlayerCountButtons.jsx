@@ -5,14 +5,20 @@ import { playerCountFromKey, playerCountKeyFromCount } from '../data/reachThresh
 const PLAYER_OPTIONS = ['2', '3', '4', '5', '6'];
 
 const groupSx = {
-    flexShrink: 0,
+    flexShrink: 1,
+    minWidth: 0,
+    alignItems: 'center',
     '& .MuiToggleButton-root': {
-        px: { xs: 0.55, sm: 1.1 },
-        py: { xs: 0.7, sm: 0.8 },
-        minWidth: { xs: '1.65rem', sm: '2.25rem' },
-        minHeight: { xs: '2.15rem', sm: '2.35rem' },
-        fontSize: { xs: '0.8rem', sm: '0.875rem' },
-        lineHeight: 1.35,
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        px: { xs: 0.4, sm: 1.1 },
+        py: 0,
+        minWidth: { xs: '1.35rem', sm: '2.25rem' },
+        height: { xs: '1.9rem', sm: '2.35rem' },
+        minHeight: { xs: '1.9rem', sm: '2.35rem' },
+        fontSize: { xs: '0.72rem', sm: '0.875rem' },
+        lineHeight: 1,
     },
 };
 
@@ -35,8 +41,11 @@ export const PlayerCountButtons = ({ playerCountKey, onPlayerCountChange }) => {
             alignItems="center"
             justifyContent="center"
             sx={{
-                px: { xs: 0.25, sm: 0.5 },
-                py: { xs: 0.55, sm: 0.65 },
+                flex: '0 0 auto',
+                minWidth: 0,
+                maxWidth: '100%',
+                px: { xs: 0.15, sm: 0.5 },
+                py: { xs: 0.35, sm: 0.65 },
             }}
         >
             <span className="player-count-label" aria-hidden="true">
