@@ -37,11 +37,11 @@ export const PlayerCountButtons = ({ playerCountKey, onPlayerCountChange }) => {
         <Stack
             className="player-count-bar"
             direction="row"
-            flexWrap="nowrap"
-            alignItems="center"
-            justifyContent="center"
             sx={{
                 flex: '0 0 auto',
+                flexWrap: 'nowrap',
+                alignItems: 'center',
+                justifyContent: 'center',
                 minWidth: 0,
                 maxWidth: '100%',
                 px: { xs: 0.15, sm: 0.5 },

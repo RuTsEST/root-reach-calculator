@@ -69,10 +69,10 @@ const ReachIndicator = ({ reach, requiredReach }) => {
             >
                 <DialogTitle id="reach-help-title">Reach</DialogTitle>
                 <DialogContent dividers className="reach-help-dialog-body">
-                    <Typography variant="body2" paragraph>
+                    <Typography variant="body2" sx={{ mb: 2 }}>
                         Reach is how much presence a faction has on the board.
                     </Typography>
-                    <Typography variant="body2" paragraph>
+                    <Typography variant="body2" sx={{ mb: 2 }}>
                         Depending on the number of players, it’s recommended to have enough
                         Reach across everyone at the table for a balanced game.
                     </Typography>

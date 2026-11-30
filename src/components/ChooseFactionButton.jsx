@@ -148,14 +148,9 @@ export const ChooseFactionButton = ({
                         />
                         <Avatar
                             alt=""
-                            sx={{
-                                width: "90%",
-                                height: "90%",
-                                // Wide art (Cult, Corvid, Duchy, Hundreds, Keepers) crops under
-                                // Avatar's default cover; target img so contain always applies
-                                // (imgProps is unreliable with current MUI/React).
-                                "& img": { objectFit: "contain" },
-                            }}
+                            sx={{width: "90%", height: "90%"}}
+                            // Wide art crops under Avatar's default cover; MUI 9 slotProps.
+                            slotProps={{ img: { sx: { objectFit: "contain" } } }}
                             src={faction.image}
                         />
                     </Fab>
