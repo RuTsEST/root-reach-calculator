@@ -161,7 +161,7 @@ function App() {
     const handleReset = () => {
         // Clear picks/bans from session; keep player selection.
         // Grid owns local state — call reset directly (no remount / fill id).
-        saveSession({ factionStatuses: {} });
+        saveSession({ factionStatuses: {}, seatByFaction: {}, fillGeneratedNames: [] });
         factionGridActionsRef.current?.reset();
         setFillState({ disabled: false, reason: '' });
     };

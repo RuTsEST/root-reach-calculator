@@ -19,6 +19,7 @@ export const ChooseFactionButton = ({
     onFactionTap,
     onFactionLongPress,
     isLockedPick = false,
+    playerNumber = null,
 }) => {
     // Gray/shrink not-available so illegal picks read as blocked; keep pointer
     // events so long-press can still ban (prior ban affordance).
@@ -27,9 +28,19 @@ export const ChooseFactionButton = ({
     // fabs do not collapse row height or shift neighboring rows.
     const isUnavailable = faction.status === IS_NOT_AVAILABLE;
     const isPicked = faction.status === IS_PICKED;
-    const ariaLabel = isPicked && isLockedPick
-        ? `${faction.label} (locked)`
-        : faction.label;
+    const seatLabel = playerNumber != null ? `Player ${playerNumber}` : null;
+    const ariaLabel = (() => {
+        if (isPicked && seatLabel && isLockedPick) {
+            return `${faction.label}, ${seatLabel} (locked)`;
+        }
+        if (isPicked && seatLabel) {
+            return `${faction.label}, ${seatLabel}`;
+        }
+        if (isPicked && isLockedPick) {
+            return `${faction.label} (locked)`;
+        }
+        return faction.label;
+    })();
     const widthAndHeight = isUnavailable
         ? "var(--faction-fab-size-disabled)"
         : "var(--faction-fab-size)";
@@ -96,11 +107,12 @@ export const ChooseFactionButton = ({
         event.preventDefault();
     };
 
-    // Reach Avatar at ~2 o'clock on the visual fab rim; short catalog label sits
-    // under the fixed-size slot (always on; densify via CSS vars).
+    // Reach Avatar at ~2 o'clock on the visual fab rim; player seat at ~8 o'clock.
+    // Short catalog label sits under the fixed-size slot (always on; densify via CSS vars).
     return (
         <Box
             className={isUnavailable ? "faction-cell faction-cell--disabled" : "faction-cell"}
+            data-cy={`faction-cell-${faction.name}`}
             sx={{
                 display: "inline-flex",
                 flexDirection: "column",
@@ -161,6 +173,30 @@ export const ChooseFactionButton = ({
                     >
                         {faction.reach}
                     </Avatar>
+                    {isPicked && playerNumber != null && (
+                        <Avatar
+                            aria-hidden
+                            data-cy="player-seat"
+                            sx={{
+                                position: "absolute",
+                                // SW rim — opposite the reach badge.
+                                bottom: "12%",
+                                left: "12%",
+                                transform: "translate(-50%, 50%)",
+                                width: badgeSize,
+                                height: badgeSize,
+                                fontSize: badgeFontSize,
+                                lineHeight: 1,
+                                fontWeight: 700,
+                                backgroundColor: "var(--player-seat-badge)",
+                                color: "var(--player-seat-badge-fg)",
+                                zIndex: 1,
+                                pointerEvents: "none",
+                            }}
+                        >
+                            {`P${playerNumber}`}
+                        </Avatar>
+                    )}
                 </Box>
             </Box>
             <span className="faction-label" aria-hidden="true">

@@ -354,6 +354,7 @@ test('sessionStorage restores picks, bans, and player selection', () => {
       marquise: IS_PICKED,
       alliance: IS_BANNED,
     },
+    seatByFaction: { marquise: 1 },
   }));
 
   const { container } = render(<App />);
@@ -362,12 +363,16 @@ test('sessionStorage restores picks, bans, and player selection', () => {
   expect(screen.getByRole('button', { name: /^3 players$/i })).toHaveAttribute('aria-pressed', 'true');
   expect(container.querySelector('[data-cy="alliance"]')
     .querySelector('[data-testid="NotInterestedOutlinedIcon"]')).toBeInTheDocument();
+  expect(container.querySelector('[data-cy="faction-cell-marquise"] [data-cy="player-seat"]'))
+    .toHaveTextContent('P1');
 
   // Legacy isBanMode is dropped on the next session write
   fireEvent.click(screen.getByRole('button', { name: /^4 players$/i }));
   const stored = JSON.parse(window.sessionStorage.getItem(STORAGE_KEY));
   expect(stored.isBanMode).toBeUndefined();
   expect(stored.factionStatuses.marquise).toBe(IS_PICKED);
+  expect(stored.seatByFaction).toEqual({ marquise: 1 });
+  expect(stored.pickOrder).toBeUndefined();
 });
 
 test('reset clears persisted faction picks and bans', () => {
@@ -380,12 +385,15 @@ test('reset clears persisted faction picks and bans', () => {
   const before = JSON.parse(window.sessionStorage.getItem(STORAGE_KEY));
   expect(before.factionStatuses.marquise).toBe(IS_PICKED);
   expect(before.factionStatuses.alliance).toBe(IS_BANNED);
+  expect(before.seatByFaction).toEqual({ marquise: 1 });
 
   fireEvent.click(screen.getByRole('button', { name: /reset/i }));
   expect(container.querySelector('[data-cy="reach-indicator"]')).toHaveTextContent('Reach: 0 / 21+');
 
   const after = JSON.parse(window.sessionStorage.getItem(STORAGE_KEY));
   expect(after.factionStatuses).toEqual({});
+  expect(after.seatByFaction).toEqual({});
+  expect(after.fillGeneratedNames).toEqual([]);
   expect(after.isBanMode).toBeUndefined();
 });
 
@@ -454,13 +462,29 @@ function isPickedFab(el) {
   );
 }
 
+function isFactionFabCy(cy) {
+  if (!cy) return false;
+  if (
+    cy === 'reach-indicator'
+    || cy === 'reach-help'
+    || cy === 'theme-toggle'
+    || cy === 'random-fill'
+    || cy === 'feedback-link'
+    || cy === 'pick-fill'
+    || cy === 'pick-locked'
+    || cy === 'player-seat'
+  ) {
+    return false;
+  }
+  // Cell wrapper / other chrome — only count the Fab data-cy={faction.name}.
+  if (cy.startsWith('faction-cell-')) return false;
+  return true;
+}
+
 function countPicked(container) {
   return Array.from(container.querySelectorAll('[data-cy]')).filter((el) => {
     const cy = el.getAttribute('data-cy');
-    if (!cy || cy === 'reach-indicator' || cy === 'reach-help' || cy === 'theme-toggle' || cy === 'random-fill' || cy === 'feedback-link') {
-      return false;
-    }
-    if (cy === 'pick-fill' || cy === 'pick-locked') return false;
+    if (!isFactionFabCy(cy)) return false;
     return isPickedFab(el);
   }).length;
 }
@@ -469,10 +493,7 @@ function pickedFactionNames(container) {
   return Array.from(container.querySelectorAll('[data-cy]'))
     .filter((el) => {
       const cy = el.getAttribute('data-cy');
-      if (!cy || cy === 'reach-indicator' || cy === 'reach-help' || cy === 'theme-toggle' || cy === 'random-fill' || cy === 'feedback-link') {
-        return false;
-      }
-      if (cy === 'pick-fill' || cy === 'pick-locked') return false;
+      if (!isFactionFabCy(cy)) return false;
       return isPickedFab(el);
     })
     .map((el) => el.getAttribute('data-cy'));
@@ -581,7 +602,7 @@ test('human picks use solid check; fill picks use outline check', () => {
   const { container } = render(<App />);
   fireEvent.click(container.querySelector('[data-cy="marquise"]'));
   expect(container.querySelector('[data-cy="marquise"] [data-cy="pick-locked"]')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Marquise (locked)' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Marquise, Player 1 (locked)' })).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: /fill random factions/i }));
 
@@ -589,4 +610,136 @@ test('human picks use solid check; fill picks use outline check', () => {
   expect(container.querySelectorAll('[data-cy="pick-fill"]').length).toBe(3);
   expect(container.querySelectorAll('[data-cy="pick-locked"]').length).toBe(1);
   expect(countPicked(container)).toBe(4);
+});
+
+test('picked factions show live player seats; unpick does not renumber others', () => {
+  const { container } = render(<App />);
+  fireEvent.click(container.querySelector('[data-cy="marquise"]'));
+  fireEvent.click(container.querySelector('[data-cy="eyrie"]'));
+
+  const marquiseSeat = container.querySelector('[data-cy="faction-cell-marquise"] [data-cy="player-seat"]');
+  const eyrieSeat = container.querySelector('[data-cy="faction-cell-eyrie"] [data-cy="player-seat"]');
+  expect(marquiseSeat).toHaveTextContent('P1');
+  expect(eyrieSeat).toHaveTextContent('P2');
+  expect(screen.getByRole('button', { name: 'Marquise, Player 1 (locked)' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Eyrie, Player 2 (locked)' })).toBeInTheDocument();
+
+  // Unpick P1 (tap → ban): P2 stays P2; hole can be reclaimed later
+  fireEvent.click(container.querySelector('[data-cy="marquise"]'));
+  expect(container.querySelector('[data-cy="faction-cell-marquise"] [data-cy="player-seat"]'))
+    .not.toBeInTheDocument();
+  expect(container.querySelector('[data-cy="faction-cell-eyrie"] [data-cy="player-seat"]'))
+    .toHaveTextContent('P2');
+  expect(screen.getByRole('button', { name: 'Eyrie, Player 2 (locked)' })).toBeInTheDocument();
+
+  const stored = JSON.parse(window.sessionStorage.getItem(STORAGE_KEY));
+  expect(stored.seatByFaction).toEqual({ eyrie: 2 });
+
+  // New pick reclaims the lowest free seat (P1)
+  fireEvent.click(container.querySelector('[data-cy="duchy"]'));
+  expect(container.querySelector('[data-cy="faction-cell-duchy"] [data-cy="player-seat"]'))
+    .toHaveTextContent('P1');
+  expect(container.querySelector('[data-cy="faction-cell-eyrie"] [data-cy="player-seat"]'))
+    .toHaveTextContent('P2');
+});
+
+test('sessionStorage restores stable seats', () => {
+  window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
+    playerCountKey: 'player4',
+    factionStatuses: {
+      eyrie: IS_PICKED,
+      marquise: IS_PICKED,
+    },
+    seatByFaction: { eyrie: 1, marquise: 2 },
+  }));
+
+  const { container } = render(<App />);
+  expect(container.querySelector('[data-cy="faction-cell-eyrie"] [data-cy="player-seat"]'))
+    .toHaveTextContent('P1');
+  expect(container.querySelector('[data-cy="faction-cell-marquise"] [data-cy="player-seat"]'))
+    .toHaveTextContent('P2');
+});
+
+test('legacy pickOrder array migrates to seats', () => {
+  window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
+    playerCountKey: 'player4',
+    factionStatuses: {
+      eyrie: IS_PICKED,
+      marquise: IS_PICKED,
+    },
+    pickOrder: ['eyrie', 'marquise'],
+  }));
+
+  const { container } = render(<App />);
+  expect(container.querySelector('[data-cy="faction-cell-eyrie"] [data-cy="player-seat"]'))
+    .toHaveTextContent('P1');
+  expect(container.querySelector('[data-cy="faction-cell-marquise"] [data-cy="player-seat"]'))
+    .toHaveTextContent('P2');
+});
+
+test('legacy session without seats derives from catalog order of picks', () => {
+  window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
+    playerCountKey: 'player4',
+    factionStatuses: {
+      eyrie: IS_PICKED,
+      marquise: IS_PICKED,
+    },
+  }));
+
+  const { container } = render(<App />);
+  // Catalog order: marquise before eyrie
+  expect(container.querySelector('[data-cy="faction-cell-marquise"] [data-cy="player-seat"]'))
+    .toHaveTextContent('P1');
+  expect(container.querySelector('[data-cy="faction-cell-eyrie"] [data-cy="player-seat"]'))
+    .toHaveTextContent('P2');
+});
+
+test('reset clears persisted seats', () => {
+  const { container } = render(<App />);
+  fireEvent.click(container.querySelector('[data-cy="marquise"]'));
+  fireEvent.click(container.querySelector('[data-cy="eyrie"]'));
+  expect(JSON.parse(window.sessionStorage.getItem(STORAGE_KEY)).seatByFaction).toEqual({
+    marquise: 1,
+    eyrie: 2,
+  });
+
+  fireEvent.click(screen.getByRole('button', { name: /reset/i }));
+  expect(JSON.parse(window.sessionStorage.getItem(STORAGE_KEY)).seatByFaction).toEqual({});
+  expect(container.querySelectorAll('[data-cy="player-seat"]')).toHaveLength(0);
+});
+
+test('sessionStorage restores fill-generated picks as unlocked (outline)', () => {
+  window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
+    playerCountKey: 'player4',
+    factionStatuses: {
+      marquise: IS_PICKED,
+      eyrie: IS_PICKED,
+      duchy: IS_PICKED,
+      hundreds: IS_PICKED,
+    },
+    seatByFaction: { marquise: 1, eyrie: 2, duchy: 3, hundreds: 4 },
+    fillGeneratedNames: ['eyrie', 'duchy', 'hundreds'],
+  }));
+
+  const { container } = render(<App />);
+  expect(container.querySelector('[data-cy="marquise"] [data-cy="pick-locked"]')).toBeInTheDocument();
+  expect(container.querySelector('[data-cy="eyrie"] [data-cy="pick-fill"]')).toBeInTheDocument();
+  expect(container.querySelector('[data-cy="duchy"] [data-cy="pick-fill"]')).toBeInTheDocument();
+  expect(container.querySelector('[data-cy="hundreds"] [data-cy="pick-fill"]')).toBeInTheDocument();
+  expect(container.querySelectorAll('[data-cy="pick-locked"]')).toHaveLength(1);
+  expect(container.querySelectorAll('[data-cy="pick-fill"]')).toHaveLength(3);
+});
+
+test('random fill persists fillGeneratedNames for refresh', () => {
+  const { container } = render(<App />);
+  fireEvent.click(container.querySelector('[data-cy="marquise"]'));
+  fireEvent.click(screen.getByRole('button', { name: /fill random factions/i }));
+
+  const stored = JSON.parse(window.sessionStorage.getItem(STORAGE_KEY));
+  expect(stored.fillGeneratedNames).toHaveLength(3);
+  expect(stored.fillGeneratedNames).not.toContain('marquise');
+  expect(stored.factionStatuses.marquise).toBe(IS_PICKED);
+  for (const name of stored.fillGeneratedNames) {
+    expect(stored.factionStatuses[name]).toBe(IS_PICKED);
+  }
 });
