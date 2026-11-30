@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en" style="height: 100%">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#000000" />
+    <meta
+      name="description"
+      content="Pick Root factions that meet the table's reach target."
+    />
+    <link rel="manifest" href="/manifest.json" />
+    <title>Root Reach Calculator</title>
+  </head>
+  <body style="height: 100%">
+    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <div id="root" style="height: 100%"></div>
+    <!-- Privacy-friendly visit counts (no cookies); production host only -->
+    <script>
+      if (location.hostname === "rutsest.github.io") {
+        var s = document.createElement("script");
+        s.dataset.goatcounter = "https://ruts.goatcounter.com/count";
+        s.async = true;
+        s.src = "https://gc.zgo.at/count.js";
+        document.body.appendChild(s);
+      }
+    </script>
+    <script type="module" src="/src/index.jsx"></script>
+  </body>
+</html>
