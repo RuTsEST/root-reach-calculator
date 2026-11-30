@@ -88,6 +88,7 @@ const ReachIndicator = ({ reach, requiredReach }) => {
                     </Typography>
                 </DialogContent>
                 <DialogActions>
+                    {/* eslint-disable-next-line jsx-a11y/no-autofocus -- dialog primary action */}
                     <Button onClick={() => setHelpOpen(false)} autoFocus>
                         Close
                     </Button>

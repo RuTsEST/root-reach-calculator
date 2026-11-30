@@ -20,6 +20,7 @@ Uses [Vite](https://vitejs.dev/). Works on modern Node (including current releas
 ```bash
 npm start        # Vite dev server (base path /root-reach-calculator/)
 npm test         # unit tests (Jest)
+npm run lint     # ESLint on src/
 npm run build    # production build → dist/
 ```
 
