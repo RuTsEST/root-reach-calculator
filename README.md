@@ -15,26 +15,29 @@ Live at **https://rutsest.github.io/root-reach-calculator/**
 
 ## Development
 
+Uses [Vite](https://vitejs.dev/). Works on modern Node (including current releases) without OpenSSL workarounds. `.nvmrc` pins an LTS for CI consistency.
+
 ```bash
-npm start        # dev server at localhost:3000
-npm test         # unit tests
+npm start        # Vite dev server (base path /root-reach-calculator/)
+npm test         # unit tests (Jest)
+npm run build    # production build → dist/
 ```
 
 ## Deploy
 
-Pushes to `master` build the CRA app and deploy to GitHub Pages via GitHub Actions (`.github/workflows/deploy-pages.yml`). You can also run the workflow manually from the Actions tab (`workflow_dispatch`).
+Pushes to `master` build with Vite and deploy to GitHub Pages via GitHub Actions (`.github/workflows/deploy-pages.yml`). You can also run the workflow manually from the Actions tab (`workflow_dispatch`).
 
-`package.json` `homepage` is already `https://rutsest.github.io/root-reach-calculator/` so asset paths stay correct for the project site.
+`vite.config.js` sets `base: '/root-reach-calculator/'` so asset paths stay correct for the project site.
 
 ### Manual fallback
 
 If you need to publish from a laptop without waiting on Actions:
 
 ```bash
-npm run build && npx gh-pages -d build
+npm run build && npx gh-pages -d dist
 ```
 
-Build explicitly first — the `predeploy` hook is unreliable when the dev server is running. Verify faction images are in `build/static/media/` before deploying. GitHub Pages CDN can take a few minutes to propagate.
+Build explicitly first — the `predeploy` hook is unreliable when the dev server is running. Verify faction images are under `dist/assets/` before deploying. GitHub Pages CDN can take a few minutes to propagate.
 
 ## Analytics
 
