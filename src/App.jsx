@@ -16,7 +16,7 @@ import { ThemeProvider } from "@mui/material/styles";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import CasinoIcon from "@mui/icons-material/Casino";
 import FeedbackOutlinedIcon from "@mui/icons-material/FeedbackOutlined";
-import HelpOutlineIcon from "@mui/icons-material/HelpOutline";
+import HelpOutlineIcon from "@mui/icons-material/HelpOutlineOutlined";
 import { PlayerCountButtons } from "./components/PlayerCountButtons";
 import { ChooseFactionButtons } from "./components/ChooseFactionButtons";
 import { ThemeToggleButton } from "./components/ThemeToggleButton";
@@ -69,10 +69,10 @@ const ReachIndicator = ({ reach, requiredReach }) => {
             >
                 <DialogTitle id="reach-help-title">Reach</DialogTitle>
                 <DialogContent dividers className="reach-help-dialog-body">
-                    <Typography variant="body2" paragraph>
+                    <Typography variant="body2" sx={{ mb: 2 }}>
                         Reach is how much presence a faction has on the board.
                     </Typography>
-                    <Typography variant="body2" paragraph>
+                    <Typography variant="body2" sx={{ mb: 2 }}>
                         Depending on the number of players, it’s recommended to have enough
                         Reach across everyone at the table for a balanced game.
                     </Typography>

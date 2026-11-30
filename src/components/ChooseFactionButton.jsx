@@ -149,7 +149,7 @@ export const ChooseFactionButton = ({
                         <Avatar
                             alt=""
                             sx={{width: "90%", height: "90%"}}
-                            imgProps={{sx: {objectFit: "contain"}}}
+                            slotProps={{ img: { sx: { objectFit: "contain" } } }}
                             src={faction.image}
                         />
                     </Fab>
