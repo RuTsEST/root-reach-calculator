@@ -149,6 +149,7 @@ export const ChooseFactionButton = ({
                         <Avatar
                             alt=""
                             sx={{width: "90%", height: "90%"}}
+                            // Wide art crops under Avatar's default cover; MUI 9 slotProps.
                             slotProps={{ img: { sx: { objectFit: "contain" } } }}
                             src={faction.image}
                         />

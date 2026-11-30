@@ -1,8 +1,18 @@
-import {Box} from "@mui/material";
+import {Box, Button} from "@mui/material";
 import * as React from 'react';
 import {IS_AVAILABLE, IS_BANNED, IS_NOT_AVAILABLE, IS_PICKED} from "../constants";
-import {createInitialFactions} from "../data/factions";
+import {
+    createInitialFactions,
+    EXPANSIONS,
+    expansionIdForFaction,
+    factionNamesForExpansion,
+} from "../data/factions";
 import {loadSession, saveSession} from "../sessionStorage";
+import {
+    loadExcludedExpansions,
+    saveExcludedExpansions,
+    setExpansionExcluded,
+} from "../expansionPreferences";
 import {recomputeAvailability} from "../availability";
 import {
     fillDisabledReason,
@@ -10,7 +20,12 @@ import {
     statusesToFillArgs,
     totalReachForNames,
 } from "../randomFill";
-import {nextStatusOnLongPress, nextStatusOnTap} from "../factionSelection";
+import {
+    applyAllExcludedExpansions,
+    applyExpansionExclusion,
+    nextStatusOnLongPress,
+    nextStatusOnTap,
+} from "../factionSelection";
 import {
     applyFillToSeats,
     applyStatusToSeats,
@@ -32,7 +47,11 @@ function factionsFromSession() {
             }
         }
     }
-    return factions;
+    return applyAllExcludedExpansions(
+        factions,
+        loadExcludedExpansions(),
+        factionNamesForExpansion
+    );
 }
 
 function seatsFromSession(factions) {
@@ -88,6 +107,25 @@ function fillStateFromFactions(factions, playerCount, requiredReach, fillGenerat
     };
 }
 
+/** CSS gridColumn for a cell inside a section (12-col parent). */
+function sectionGridColumn(index, count) {
+    // Base (4): one row. Triples: one row. Pairs: centered.
+    if (count === 4) return 'span 3';
+    if (count === 2) return `${index * 4 + 3} / span 4`;
+    return 'span 4';
+}
+
+function syncSeatsAfterExpansionChange(seats, prevFactions, nextFactions, factionNames) {
+    let nextSeats = seats;
+    for (const name of factionNames) {
+        const prevStatus = prevFactions[name]?.status;
+        const nextStatus = nextFactions[name]?.status;
+        if (prevStatus == null || nextStatus == null || prevStatus === nextStatus) continue;
+        nextSeats = applyStatusToSeats(nextSeats, name, nextStatus, prevStatus);
+    }
+    return nextSeats;
+}
+
 export const ChooseFactionButtons = ({
     playerCount,
     setReach,
@@ -100,6 +138,9 @@ export const ChooseFactionButtons = ({
     // Picks created by the last Fill; re-roll clears only these and keeps manual picks.
     const [fillGeneratedNames, setFillGeneratedNames] = React.useState(() =>
         fillGeneratedFromSession(factions)
+    );
+    const [excludedExpansions, setExcludedExpansions] = React.useState(() =>
+        loadExcludedExpansions()
     );
 
     const factionsRef = React.useRef(factions);
@@ -140,6 +181,17 @@ export const ChooseFactionButtons = ({
             prevStatus
         );
 
+        let nextExcluded = excludedExpansions;
+        // Playing a faction from an excluded box clears that ownership exclude.
+        if (nextStatus !== IS_BANNED) {
+            const expansionId = expansionIdForFaction(factionName);
+            if (expansionId && nextExcluded.includes(expansionId)) {
+                nextExcluded = setExpansionExcluded(nextExcluded, expansionId, false);
+                setExcludedExpansions(nextExcluded);
+                saveExcludedExpansions(nextExcluded);
+            }
+        }
+
         newFactions = recomputeAvailability(newFactions, { playerCount, requiredReach });
         setFactions(newFactions);
         setFillGeneratedNames(nextFillGenerated);
@@ -153,6 +205,25 @@ export const ChooseFactionButtons = ({
 
     const onFactionLongPress = (factionName) => {
         applyFactionStatus(factionName, nextStatusOnLongPress(factions[factionName].status));
+    };
+
+    const onToggleExpansion = (expansionId) => {
+        const names = factionNamesForExpansion(expansionId);
+        const exclude = !excludedExpansions.includes(expansionId);
+        const nextExcluded = setExpansionExcluded(excludedExpansions, expansionId, exclude);
+        const prevFactions = factions;
+        let newFactions = applyExpansionExclusion(factions, names, exclude);
+        let nextSeats = syncSeatsAfterExpansionChange(seats, prevFactions, newFactions, names);
+        const nameSet = new Set(names);
+        const nextFillGenerated = fillGeneratedNames.filter((name) => !nameSet.has(name));
+
+        newFactions = recomputeAvailability(newFactions, { playerCount, requiredReach });
+        setExcludedExpansions(nextExcluded);
+        saveExcludedExpansions(nextExcluded);
+        setFactions(newFactions);
+        setFillGeneratedNames(nextFillGenerated);
+        setSeats(nextSeats);
+        persistFactionState(newFactions, nextSeats, nextFillGenerated);
     };
 
     const runFill = React.useCallback(() => {
@@ -208,10 +279,17 @@ export const ChooseFactionButtons = ({
     }, [playerCount, requiredReach, onFillStateChange]);
 
     const runReset = React.useCallback(() => {
-        const cleared = recomputeAvailability(createInitialFactions(), {
+        const excluded = loadExcludedExpansions();
+        let cleared = applyAllExcludedExpansions(
+            createInitialFactions(),
+            excluded,
+            factionNamesForExpansion
+        );
+        cleared = recomputeAvailability(cleared, {
             playerCount,
             requiredReach,
         });
+        setExcludedExpansions(excluded);
         setFactions(cleared);
         setFillGeneratedNames([]);
         setSeats({});
@@ -232,30 +310,72 @@ export const ChooseFactionButtons = ({
 
     const fillGeneratedSet = new Set(fillGeneratedNames);
 
-    const factionArray = Object.values(factions);
-    const lastRowCount = factionArray.length % 3;
-    const lastRowStart = lastRowCount > 0 ? factionArray.length - lastRowCount : factionArray.length;
-
     return (
-        <Box className="faction-grid">
-            {factionArray.map((faction, index) => {
-                const isLastRow = lastRowCount > 0 && index >= lastRowStart;
-                const posInLastRow = isLastRow ? index - lastRowStart : 0;
-                const gridColumn = isLastRow ? `${posInLastRow * 2 + 2} / span 2` : 'span 2';
-                // Human picks (not from the last fill) stay locked across re-rolls.
-                const isLockedPick =
-                    faction.status === IS_PICKED && !fillGeneratedSet.has(faction.name);
-                const playerNumber = playerNumberFor(seats, faction.name);
+        <Box className="faction-sections">
+            {EXPANSIONS.map((expansion) => {
+                const sectionFactions = expansion.factionNames
+                    .map((name) => factions[name])
+                    .filter(Boolean);
+                const count = sectionFactions.length;
+                const isExcluded = excludedExpansions.includes(expansion.id);
 
                 return (
-                    <Box key={index} sx={{ display: "flex", justifyContent: "center", alignItems: "center", gridColumn }}>
-                        <ChooseFactionButton
-                            onFactionTap={onFactionTap}
-                            onFactionLongPress={onFactionLongPress}
-                            faction={faction}
-                            isLockedPick={isLockedPick}
-                            playerNumber={playerNumber}
-                        />
+                    <Box
+                        key={expansion.id}
+                        className="faction-section"
+                        data-cy={`expansion-${expansion.id}`}
+                    >
+                        <Box className="faction-section-head">
+                            <span className="faction-section-label">{expansion.label}</span>
+                            {expansion.excludable ? (
+                                <Button
+                                    className={
+                                        isExcluded
+                                            ? "faction-section-exclude faction-section-exclude--active"
+                                            : "faction-section-exclude"
+                                    }
+                                    variant="text"
+                                    size="small"
+                                    onClick={() => onToggleExpansion(expansion.id)}
+                                    aria-pressed={isExcluded}
+                                    aria-label={
+                                        isExcluded
+                                            ? `Include ${expansion.label} expansion`
+                                            : `Exclude ${expansion.label} expansion`
+                                    }
+                                    data-cy={`exclude-${expansion.id}`}
+                                >
+                                    {isExcluded ? "Excluded" : "Exclude"}
+                                </Button>
+                            ) : null}
+                        </Box>
+                        <Box className="faction-grid">
+                            {sectionFactions.map((faction, index) => {
+                                const isLockedPick =
+                                    faction.status === IS_PICKED &&
+                                    !fillGeneratedSet.has(faction.name);
+                                const playerNumber = playerNumberFor(seats, faction.name);
+                                return (
+                                    <Box
+                                        key={faction.name}
+                                        sx={{
+                                            display: "flex",
+                                            justifyContent: "center",
+                                            alignItems: "center",
+                                            gridColumn: sectionGridColumn(index, count),
+                                        }}
+                                    >
+                                        <ChooseFactionButton
+                                            onFactionTap={onFactionTap}
+                                            onFactionLongPress={onFactionLongPress}
+                                            faction={faction}
+                                            isLockedPick={isLockedPick}
+                                            playerNumber={playerNumber}
+                                        />
+                                    </Box>
+                                );
+                            })}
+                        </Box>
                     </Box>
                 );
             })}

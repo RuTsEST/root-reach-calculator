@@ -20,3 +20,39 @@ export function nextStatusOnLongPress(currentStatus) {
     if (currentStatus === IS_BANNED) return IS_AVAILABLE;
     return IS_BANNED;
 }
+
+/**
+ * Ban or clear bans for every named faction in an expansion.
+ * Exclude → IS_BANNED (including former picks). Include → banned → available only.
+ * @param {Record<string, { status: string }>} factions
+ * @param {string[]} factionNames
+ * @param {boolean} exclude
+ * @returns {Record<string, { status: string }>}
+ */
+export function applyExpansionExclusion(factions, factionNames, exclude) {
+    const next = { ...factions };
+    for (const name of factionNames) {
+        if (!next[name]) continue;
+        if (exclude) {
+            next[name] = { ...next[name], status: IS_BANNED };
+        } else if (next[name].status === IS_BANNED) {
+            next[name] = { ...next[name], status: IS_AVAILABLE };
+        }
+    }
+    return next;
+}
+
+/**
+ * Apply bans for every currently excluded expansion (init / reset).
+ * @param {Record<string, { status: string }>} factions
+ * @param {string[]} excludedIds
+ * @param {(expansionId: string) => string[]} namesForExpansion
+ * @returns {Record<string, { status: string }>}
+ */
+export function applyAllExcludedExpansions(factions, excludedIds, namesForExpansion) {
+    let next = factions;
+    for (const expansionId of excludedIds) {
+        next = applyExpansionExclusion(next, namesForExpansion(expansionId), true);
+    }
+    return next;
+}

@@ -183,11 +183,14 @@ function App() {
                 data-theme={mode}
                 sx={{
                     height: '100dvh',
+                    maxHeight: '100dvh',
                     display: 'flex',
                     flexDirection: 'column',
+                    width: '100%',
                     maxWidth: 'sm',
                     margin: '0 auto',
-                    minWidth: '320px',
+                    minWidth: 0,
+                    overflow: 'hidden',
                     bgcolor: 'background.default',
                     color: 'text.primary',
                 }}
